@@ -60,5 +60,21 @@ export let nextAttendanceId = 13;
 export let nextLeaveId = 5;
 export let nextUserId = 5;
 
+export function getNextEmployeeId(): number {
+  return nextEmployeeId++;
+}
+
+export function getNextAttendanceId(): number {
+  return nextAttendanceId++;
+}
+
+export function getNextLeaveId(): number {
+  return nextLeaveId++;
+}
+
+export function getNextUserId(): number {
+  return nextUserId++;
+}
+
 // ── Auth Session ───────────────────────────────────────────
 export const sessions = new Map<string, { userId: number; token: string; createdAt: Date }>();

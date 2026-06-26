@@ -56,17 +56,57 @@ const TODAY = "2024-01-15";
 //   └─────────────────────────────────────────────┘
 // ═══════════════════════════════════════════════════════════
 
-function getTodayStatus(employeeId: number): string {
-  return "-";
+export function getTodayStatus(employeeId: number): string {
+  const attendance = attendances.find((record) => record.employeeId === employeeId && record.date === TODAY);
+  if (!attendance) return "-";
+
+  const statusMap: Record<string, string> = {
+    present: "Hadir",
+    late: "Telat",
+    absent: "Absen",
+    leave: "Cuti",
+  };
+
+  return statusMap[attendance.status] ?? "-";
 }
 
-function formatDate(dateStr: string): string {
-  return dateStr;
+export function formatDate(dateStr: string): string {
+  const [year, month, day] = dateStr.split("-");
+  const monthNames = [
+    "Januari",
+    "Februari",
+    "Maret",
+    "April",
+    "Mei",
+    "Juni",
+    "Juli",
+    "Agustus",
+    "September",
+    "Oktober",
+    "November",
+    "Desember",
+  ];
+  const monthIndex = Number(month) - 1;
+  return `${Number(day)} ${monthNames[monthIndex] ?? month} ${year}`;
 }
 
-function renderEmployeeTable(employees: Employee[]): string {
-  if (employees.length === 0) return "<p>Tidak ada karyawan</p>";
-  return "<table><tr><th>No</th><th>Nama</th><th>Departemen</th><th>Jabatan</th><th>Status</th></tr></table>";
+export function renderEmployeeTable(employeeList: Employee[]): string {
+  if (employeeList.length === 0) return "<p>Tidak ada karyawan</p>";
+
+  const rows = employeeList
+    .map((employee, index) => {
+      const departmentName = departments.find((dept) => dept.id === employee.departmentId)?.name ?? "-";
+      const rowClass = employee.isActive ? "" : ' class="inactive"';
+      return `<tr${rowClass}><td>${index + 1}</td><td>${employee.name}</td><td>${departmentName}</td><td>${employee.position}</td><td>${getTodayStatus(employee.id)}</td></tr>`;
+    })
+    .join("");
+
+  return `<table>
+    <thead>
+      <tr><th>No</th><th>Nama</th><th>Departemen</th><th>Jabatan</th><th>Status Hari Ini</th></tr>
+    </thead>
+    <tbody>${rows}</tbody>
+  </table>`;
 }
 
 export function renderApp(): string {
@@ -101,10 +141,18 @@ export function renderApp(): string {
 // ═══════════════════════════════════════════════════════════
 
 // JAWABAN Q1:
-// [Tulis di sini]
+// Jika store inconsistent (attendance.employeeId tidak ada di employees),
+// render akan mengabaikan record tersebut atau menampilkan "-" untuk nama.
+// Penanganan: saat render, cek existence employee; jika tidak ada, skip atau
+// tampilkan "Unknown" dan log warning. Untuk mencegah: pakai foreign key
+// di DB, validasi saat menulis, dan buat job konsistensi/monitoring.
 
 // JAWABAN Q2:
-// [Tulis di sini]
+// Gunakan tanggal runtime (`new Date()`), tapi buat fallback ketika data
+// tidak tersedia (mis. gunakan latest date yang ada di store). Pada production
+// panggil API dan jika tidak ada data untuk hari ini gunakan opsi demo date.
 
 // JAWABAN Q3:
-// [Tulis di sini]
+// Tampilkan karyawan non-aktif: PRO: histori & audit; KONTRA: mengacaukan
+// daftar aktif. Rekomendasi: default sembunyikan, sediakan toggle "Tampilkan
+// non-aktif" agar HR bisa melihat bila perlu.

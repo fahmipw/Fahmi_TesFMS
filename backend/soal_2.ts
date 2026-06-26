@@ -12,7 +12,7 @@
 //
 // ============================================================
 
-import { employees, attendances, leaves, nextAttendanceId, departments } from "../shared/store";
+import * as store from "../shared/store";
 import type { ApiRequest, ApiResponse, Attendance, Employee } from "../shared/types";
 
 // ═══════════════════════════════════════════════════════════
@@ -66,46 +66,136 @@ import type { ApiRequest, ApiResponse, Attendance, Employee } from "../shared/ty
 //   { status: number, body: string }
 // ═══════════════════════════════════════════════════════════
 
-function handleRequest(req: ApiRequest): ApiResponse {
+export function handleRequest(req: ApiRequest): ApiResponse {
   const { method, path, body, headers } = req;
 
   // ─── SUDAH JADI ──────────────────────────────────────────
   if (method === "GET" && path === "/employees") {
-    return { status: 200, body: JSON.stringify(employees) };
+    return { status: 200, body: JSON.stringify(store.employees) };
   }
 
   const empMatch = path.match(/^\/employees\/(\d+)$/);
   if (method === "GET" && empMatch) {
     const id = parseInt(empMatch[1], 10);
-    const emp = employees.find((e) => e.id === id);
+    const emp = store.employees.find((e) => e.id === id);
     if (!emp) return { status: 404, body: JSON.stringify({ error: "Karyawan tidak ditemukan" }) };
     return { status: 200, body: JSON.stringify(emp) };
   }
 
   // ─── TUGAS KAMU: POST /employees ─────────────────────────
   if (method === "POST" && path === "/employees") {
-    return { status: 501, body: JSON.stringify({ error: "Not implemented" }) };
+    const authHeader = headers?.authorization || headers?.Authorization;
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return { status: 401, body: JSON.stringify({ error: "Unauthorized" }) };
+    }
+
+    let payload: any;
+    try {
+      if (!body) throw new Error("Missing body");
+      payload = JSON.parse(body);
+    } catch (err) {
+      return { status: 400, body: JSON.stringify({ error: "Invalid JSON body" }) };
+    }
+
+    const { name, email, departmentId, position } = payload;
+    const errors: string[] = [];
+
+    if (!name || String(name).trim() === "") {
+      errors.push("name wajib diisi");
+    }
+    if (!email || String(email).trim() === "" || !String(email).includes("@")) {
+      errors.push("email wajib dan harus mengandung @");
+    }
+    if (departmentId == null || !store.departments.some((d) => d.id === departmentId)) {
+      errors.push("departmentId wajib dan harus valid");
+    }
+    if (!position || String(position).trim() === "") {
+      errors.push("position wajib diisi");
+    }
+    if (store.employees.some((e) => e.email.toLowerCase() === String(email).toLowerCase())) {
+      errors.push("Email sudah terdaftar");
+    }
+
+    if (errors.length > 0) {
+      return { status: 400, body: JSON.stringify({ error: errors.join("; ") }) };
+    }
+
+    const newEmployee: Employee = {
+      id: store.getNextEmployeeId(),
+      name: String(name).trim(),
+      email: String(email).trim(),
+      departmentId,
+      position: String(position).trim(),
+      joinDate: new Date().toISOString().slice(0, 10),
+      isActive: true,
+    };
+    store.employees.push(newEmployee);
+    return { status: 201, body: JSON.stringify(newEmployee) };
   }
 
   // ─── SUDAH JADI: GET /attendances ────────────────────────
   if (method === "GET" && path.startsWith("/attendances")) {
     const url = new URL(path, "http://localhost");
     const dateFilter = url.searchParams.get("date");
-    let result = attendances;
+    let result = store.attendances;
     if (dateFilter) {
-      result = attendances.filter((a) => a.date === dateFilter);
+      result = store.attendances.filter((a) => a.date === dateFilter);
     }
     return { status: 200, body: JSON.stringify(result) };
   }
 
   // ─── TUGAS KAMU: POST /attendances ───────────────────────
   if (method === "POST" && path === "/attendances") {
-    return { status: 501, body: JSON.stringify({ error: "Not implemented" }) };
+    const authHeader = headers?.authorization || headers?.Authorization;
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return { status: 401, body: JSON.stringify({ error: "Unauthorized" }) };
+    }
+
+    let payload: any;
+    try {
+      if (!body) throw new Error("Missing body");
+      payload = JSON.parse(body);
+    } catch (err) {
+      return { status: 400, body: JSON.stringify({ error: "Invalid JSON body" }) };
+    }
+
+    const { employeeId, date, status, clockIn, clockOut } = payload;
+    const validStatuses = ["present", "late", "absent", "leave"];
+    const errors: string[] = [];
+
+    if (employeeId == null || !store.employees.some((e) => e.id === employeeId)) {
+      errors.push("employeeId wajib dan harus valid");
+    }
+    if (!date || String(date).trim() === "") {
+      errors.push("date wajib diisi");
+    }
+    if (!status || !validStatuses.includes(status)) {
+      errors.push("status wajib dan harus salah satu dari present/late/absent/leave");
+    }
+    if ((status === "present" || status === "late") && (!clockIn || String(clockIn).trim() === "")) {
+      errors.push("clockIn wajib untuk status present atau late");
+    }
+
+    if (errors.length > 0) {
+      return { status: 400, body: JSON.stringify({ error: errors.join("; ") }) };
+    }
+
+    const newAttendance: Attendance = {
+      id: store.getNextAttendanceId(),
+      employeeId,
+      date: String(date).trim(),
+      clockIn: status === "present" || status === "late" ? String(clockIn).trim() : "",
+      clockOut: clockOut == null ? null : String(clockOut).trim(),
+      status,
+      note: "",
+    };
+    store.attendances.push(newAttendance);
+    return { status: 201, body: JSON.stringify(newAttendance) };
   }
 
   // ─── SUDAH JADI: GET /leaves ─────────────────────────────
   if (method === "GET" && path === "/leaves") {
-    return { status: 200, body: JSON.stringify(leaves) };
+    return { status: 200, body: JSON.stringify(store.leaves) };
   }
 
   return { status: 404, body: JSON.stringify({ error: "Endpoint tidak dikenal" }) };
@@ -174,13 +264,35 @@ if (isMain) test();
 // ═══════════════════════════════════════════════════════════
 
 // JAWABAN Q1:
-// [Tulis di sini]
+// Untuk menambah endpoint filter by department: parse query param dari URL,
+// cari department id dari nama department (case-insensitive), lalu filter
+// employees berdasarkan departmentId. Contoh (pseudo-code):
+// if (method === 'GET' && path.startsWith('/employees')) {
+//   const url = new URL(path, 'http://localhost');
+//   const deptName = url.searchParams.get('department');
+//   let list = store.employees;
+//   if (deptName) {
+//     const dept = store.departments.find(d => d.name.toLowerCase() === deptName.toLowerCase());
+//     if (dept) list = list.filter(e => e.departmentId === dept.id);
+//     else list = [];
+//   }
+//   return { status: 200, body: JSON.stringify(list) };
+// }
 
 // JAWABAN Q2:
-// [Tulis di sini]
+// Ya — POST /employees dan POST /attendances sebaiknya diautentikasi.
+// Perbedaan kebijakan yaitu: penambahan karyawan harus dibatasi ke admin/hr,
+// sedangkan pencatatan absensi bisa diizinkan untuk employee (self-report)
+// plus HR. Implementasi: cek token, lalu periksa role sebelum memproses.
 
 // JAWABAN Q3:
-// [Tulis di sini]
+// Pilihan saya yaitu gunakan ID yang dihasilkan oleh database (auto-increment/sequence).
+// Alasannya adalah menjamin unik di level storage, mudah diintegrasikan dengan transaksi
+// dan relasi, serta lebih sederhana untuk audit/ordering. Kekurangan: butuh
+// database terpusat dan migrasi dari solusi in-memory.
 
 // JAWABAN Q4:
-// [Tulis di sini]
+// Pilihan saya yaitu: B) Backend langsung berikan nama (enrich response).
+// Alasannya adalah mengurangi kerja di frontend (no extra lookups), memastikan
+// konsistensi penamaan, dan mengurangi round-trip. Alternatif: sediakan
+// field `employeeName` pada response atau nested `employee` object.

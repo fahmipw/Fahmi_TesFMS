@@ -10,7 +10,7 @@
 //
 // ============================================================
 
-import { users, sessions, nextUserId } from "../shared/store";
+import * as store from "../shared/store";
 import type { User, SafeUser, UserRole } from "../shared/types";
 
 // ─── FUNGSI BANTU (udah jadi, jangan diubah) ───────────────
@@ -84,24 +84,68 @@ function generateToken(): string {
 //    d. Kalau lolos: panggil handler(req, user)
 // ═══════════════════════════════════════════════════════════
 
-function register(
+export function register(
   email: string,
   name: string,
   password: string,
   role?: UserRole
 ): { user: SafeUser } | { error: string } {
-  return { error: "Not implemented" };
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const normalizedName = String(name || "").trim();
+  const normalizedPassword = String(password || "").trim();
+
+  if (!normalizedEmail || !normalizedEmail.includes("@")) {
+    return { error: "Email wajib dan harus mengandung @" };
+  }
+  if (!normalizedName) {
+    return { error: "Name wajib diisi" };
+  }
+  if (normalizedPassword.length < 6) {
+    return { error: "Password minimal 6 karakter" };
+  }
+  if (store.users.some((user) => user.email.toLowerCase() === normalizedEmail)) {
+    return { error: "Email sudah terdaftar" };
+  }
+
+  const newUser: User = {
+    id: store.getNextUserId(),
+    email: normalizedEmail,
+    name: normalizedName,
+    passwordHash: hashPassword(normalizedPassword),
+    role: role ?? "employee",
+    employeeId: null,
+  };
+  store.users.push(newUser);
+
+  const { passwordHash, ...safeUser } = newUser;
+  return { user: safeUser };
 }
 
-function login(
+export function login(
   email: string,
   password: string
 ): { token: string; user: SafeUser } | { error: string } {
-  return { error: "Not implemented" };
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const normalizedPassword = String(password || "").trim();
+  const user = store.users.find((u) => u.email.toLowerCase() === normalizedEmail);
+  if (!user || !verifyPassword(normalizedPassword, user.passwordHash)) {
+    return { error: "Email atau password salah" };
+  }
+  const token = generateToken();
+  store.sessions.set(token, { userId: user.id, token, createdAt: new Date() });
+  const { passwordHash, ...safeUser } = user;
+  return { token, user: safeUser };
 }
 
 export function authenticate(headers?: Record<string, string>): User | null {
-  return null;
+  if (!headers) return null;
+  const authHeader = headers.authorization || headers.Authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
+  const token = authHeader.slice(7).trim();
+  if (!token) return null;
+  const session = store.sessions.get(token);
+  if (!session) return null;
+  return store.users.find((user) => user.id === session.userId) ?? null;
 }
 
 const ROLE_HIERARCHY: Record<UserRole, number> = {
@@ -111,14 +155,23 @@ const ROLE_HIERARCHY: Record<UserRole, number> = {
 };
 
 export function authorize(user: User, requiredRole: UserRole): boolean {
-  return false;
+  return ROLE_HIERARCHY[user.role] >= ROLE_HIERARCHY[requiredRole];
 }
 
 export function requireAuth(
   handler: (req: any, user: User) => any,
   requiredRole?: UserRole
 ): (req: any) => any {
-  return (req: any) => handler(req, null as any);
+  return (req: any) => {
+    const user = authenticate(req.headers);
+    if (!user) {
+      return { status: 401, body: JSON.stringify({ error: "Unauthorized" }) };
+    }
+    if (requiredRole && !authorize(user, requiredRole)) {
+      return { status: 403, body: JSON.stringify({ error: "Forbidden" }) };
+    }
+    return handler(req, user);
+  };
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -155,7 +208,7 @@ function test() {
     }
   }
 
-  const sariUser = users.find((u) => u.email === "sari@company.com");
+  const sariUser = store.users.find((u) => u.email === "sari@company.com");
   if (sariUser) {
     const hrOk = authorize(sariUser, "hr");
     const adminOk = authorize(sariUser, "admin");
@@ -203,13 +256,24 @@ if (isMain) test();
 // ═══════════════════════════════════════════════════════════
 
 // JAWABAN Q1:
-// [Tulis di sini]
+// 1) Simpan session di store eksternal (Redis): tahan session saat server
+//    restart; kekurangan: butuh infrastruktur, biaya, dan operasi.
+// 2) Gunakan JWT (stateless): tidak perlu session store; kekurangan: sulit
+//    untuk segera mencabut token (revocation) dan token berukuran besar.
 
 // JAWABAN Q2:
-// [Tulis di sini]
+// Tambah entry baru di ROLE_HIERARCHY (manager: 2.5 atau integer 2). Tidak
+// perlu ubah struktur authorize()/requireAuth() — cukup ROLE_HIERARCHY update
+// karena authorize hanya membandingkan level.
 
 // JAWABAN Q3:
-// [Tulis di sini]
+// Membaca dua header untuk token (Authorization + X-Auth-Token) kurang ideal:
+// meningkatkan kompleksitas dan berpotensi membingungkan (konflik token).
+// Lebih aman: pilih satu header resmi (`Authorization: Bearer ...`) dan
+// dokumentasikan kontraknya.
 
 // JAWABAN Q4:
-// [Tulis di sini]
+// Kelemahan `hashed_` sederhana vs bcrypt:
+// - Tidak ada salt → rentan rainbow-table.
+// - Bukan algoritma slow/adaptive → rentan brute-force.
+// - Tidak teruji/standar → kurang tahan serangan cryptographic.

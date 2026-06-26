@@ -57,20 +57,71 @@ interface ValidationResult {
   errors: Record<string, string>;
 }
 
-function validateLeaveForm(data: LeaveFormData): ValidationResult {
-  return { valid: false, errors: { leaveType: "Pilih tipe cuti" } };
+export function validateLeaveForm(data: LeaveFormData): ValidationResult {
+  const errors: Record<string, string> = {};
+  const leaveType = data.leaveType?.trim();
+  const startDate = data.startDate?.trim();
+  const endDate = data.endDate?.trim();
+  const reason = data.reason?.trim() ?? "";
+
+  if (!leaveType) errors.leaveType = "Pilih tipe cuti";
+  if (!startDate) errors.startDate = "Tanggal mulai wajib diisi";
+  if (!endDate) errors.endDate = "Tanggal selesai wajib diisi";
+  else if (startDate && endDate && endDate < startDate) {
+    errors.endDate = "Tanggal selesai tidak boleh sebelum tanggal mulai";
+  }
+  if (!reason) errors.reason = "Alasan wajib diisi";
+  else if (reason.length < 10) errors.reason = "Alasan minimal 10 karakter";
+
+  return { valid: Object.keys(errors).length === 0, errors };
 }
 
-function renderLeaveForm(): string {
-  return `<form><p>Form cuti belum diimplementasi</p></form>`;
+export function renderLeaveForm(): string {
+  return `<form class="leave-form">
+    <div>
+      <label for="leaveType">Tipe Cuti</label>
+      <select id="leaveType" name="leaveType">
+        <option value="">Pilih tipe cuti</option>
+        <option value="sick">Sakit</option>
+        <option value="personal">Pribadi</option>
+        <option value="annual">Tahunan</option>
+      </select>
+    </div>
+    <div>
+      <label for="startDate">Tanggal Mulai</label>
+      <input id="startDate" name="startDate" type="date" />
+    </div>
+    <div>
+      <label for="endDate">Tanggal Selesai</label>
+      <input id="endDate" name="endDate" type="date" />
+    </div>
+    <div>
+      <label for="reason">Alasan</label>
+      <textarea id="reason" name="reason" rows="4"></textarea>
+    </div>
+    <button type="submit">Ajukan Cuti</button>
+  </form>`;
 }
 
-function calculateLeaveDays(startDate: string, endDate: string): number {
-  return 0;
+export function calculateLeaveDays(startDate: string, endDate: string): number {
+  if (!startDate || !endDate) return 0;
+
+  const start = new Date(`${startDate}T00:00:00`);
+  const end = new Date(`${endDate}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return 0;
+
+  const diffMs = end.getTime() - start.getTime();
+  return Math.floor(diffMs / (1000 * 60 * 60 * 24)) + 1;
 }
 
-function renderSuccessMessage(leaveType: string, days: number): string {
-  return `<div class="success">✅ Cuti berhasil diajukan!</div>`;
+export function renderSuccessMessage(leaveType: string, days: number): string {
+  const labelMap: Record<string, string> = {
+    sick: "Sakit",
+    personal: "Pribadi",
+    annual: "Tahunan",
+  };
+  const label = labelMap[leaveType] ?? leaveType;
+  return `<div class="success">✅ Cuti ${label} (${days} hari) berhasil diajukan!</div>`;
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -90,10 +141,16 @@ function renderSuccessMessage(leaveType: string, days: number): string {
 // ═══════════════════════════════════════════════════════════
 
 // JAWABAN Q1:
-// [Tulis di sini]
+// Ini bukan duplikasi sia-sia: validasi di client untuk UX (cepat memberi
+// feedback), validasi di server untuk keamanan dan integritas data. Kedua
+// lapis diperlukan.
 
 // JAWABAN Q2:
-// [Tulis di sini]
+// Tergantung kebijakan perusahaan. Kalau cuti dihitung hari kerja, hindari
+// hitung weekend. Pilihan terbaik: server jadi sumber kebenaran dengan
+// konfigurasi kalender kerja; client hanya menampilkan hasil.
 
 // JAWABAN Q3:
-// [Tulis di sini]
+// Backend yang menentukan kontrak (field names) — frontend mengikuti API.
+// Namun keduanya harus didokumentasikan (API spec). Untuk kompatibilitas,
+// gunakan adapter di frontend bila perlu

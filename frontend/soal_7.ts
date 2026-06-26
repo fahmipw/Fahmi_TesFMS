@@ -46,36 +46,79 @@ import type { Attendance } from "../shared/types";
 //    - Kalau kosong → "Tidak ada data absensi"
 // ═══════════════════════════════════════════════════════════
 
-function getEmployeeName(employeeId: number): string {
-  return "Unknown";
+export function getEmployeeName(employeeId: number): string {
+  return employees.find((employee) => employee.id === employeeId)?.name ?? "Unknown";
 }
 
-function searchAttendance(query: string): Attendance[] {
-  return attendances;
+export function searchAttendance(query: string): Attendance[] {
+  const keyword = query.trim().toLowerCase();
+  if (!keyword) return [...attendances];
+
+  return attendances.filter((record) => getEmployeeName(record.employeeId).toLowerCase().includes(keyword));
 }
 
-function filterByDate(records: Attendance[], date: string): Attendance[] {
-  return records;
+export function filterByDate(records: Attendance[], date: string): Attendance[] {
+  if (!date) return records;
+  return records.filter((record) => record.date === date);
 }
 
-function filterByStatus(records: Attendance[], status: string): Attendance[] {
-  return records;
+export function filterByStatus(records: Attendance[], status: string): Attendance[] {
+  if (!status || status === "all") return records;
+  return records.filter((record) => record.status === status);
 }
 
-function renderSearchBar(): string {
+export function renderSearchBar(): string {
   return `<div class="search-bar">
     <input type="text" placeholder="Cari nama karyawan..." />
     <input type="date" />
     <select>
       <option value="all">Semua Status</option>
+      <option value="present">Hadir</option>
+      <option value="late">Telat</option>
+      <option value="absent">Absen</option>
+      <option value="leave">Cuti</option>
     </select>
-    <button>Cari</button>
+    <button type="button">Cari</button>
   </div>`;
 }
 
-function renderAttendanceTable(records: Attendance[]): string {
-  if (records.length === 0) return "<p>Tidak ada data absensi</p>";
-  return `<p>Menampilkan ${records.length} absensi</p>`;
+export function renderAttendanceTable(records: Attendance[]): string {
+  if (records.length === 0) {
+    return `<div id="filter-results"><p>Tidak ada data absensi</p></div>`;
+  }
+
+  const rows = records
+    .map((record, index) => {
+      const employeeName = getEmployeeName(record.employeeId);
+      const badgeClass = `badge-${record.status}`;
+      const statusLabel = {
+        present: "Hadir",
+        late: "Telat",
+        absent: "Absen",
+        leave: "Cuti",
+      }[record.status] ?? record.status;
+
+      return `<tr>
+        <td>${index + 1}</td>
+        <td>${employeeName}</td>
+        <td>${record.date}</td>
+        <td>${record.clockIn || "-"}</td>
+        <td>${record.clockOut || "-"}</td>
+        <td><span class="${badgeClass}">${statusLabel}</span></td>
+        <td>${record.note || "-"}</td>
+      </tr>`;
+    })
+    .join("");
+
+  return `<div id="filter-results">
+    <p>Menampilkan ${records.length} dari ${attendances.length} absensi</p>
+    <table>
+      <thead>
+        <tr><th>No</th><th>Nama</th><th>Tanggal</th><th>Jam Masuk</th><th>Jam Keluar</th><th>Status</th><th>Keterangan</th></tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>`;
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -94,10 +137,17 @@ function renderAttendanceTable(records: Attendance[]): string {
 // ═══════════════════════════════════════════════════════════
 
 // JAWABAN Q1:
-// [Tulis di sini]
+// Untuk dataset besar: jangan lakukan full scan di client. Solusi:
+// - Pindahkan pencarian/filter ke server (pagination, indexing)
+// - Buat index di memory (map) atau search index (trie/inverted index)
+// - Tambahkan pagination dan debouncing di UI.
 
 // JAWABAN Q2:
-// [Tulis di sini]
+// Gunakan format tanggal standar (ISO 8601) dan bandingkan sebagai Date
+// atau sebagai epoch number. Hindari perbandingan string yang tergantung
+// format lokal.
 
 // JAWABAN Q3:
-// [Tulis di sini]
+// Risiko XSS jika status atau nama berasal dari input pengguna. Pastikan
+// data di-escape atau gunakan whitelist untuk class/label status (tidak
+// menyisipkan HTML mentah dari sumber tak tepercaya).

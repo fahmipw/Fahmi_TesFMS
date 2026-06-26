@@ -1,7 +1,8 @@
+
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  root: ".",
+  root: "frontend",          
   publicDir: false,
   server: {
     port: 3000,

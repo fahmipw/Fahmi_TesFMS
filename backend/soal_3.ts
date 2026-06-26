@@ -62,15 +62,75 @@ import type { Employee, Attendance, AttendanceSummary, Leave } from "../shared/t
 // ═══════════════════════════════════════════════════════════
 
 function getAttendanceSummary(month: string, year: number): AttendanceSummary[] {
-  return [];
+  const monthNames: Record<string, number> = {
+    january: 1,
+    february: 2,
+    march: 3,
+    april: 4,
+    may: 5,
+    june: 6,
+    july: 7,
+    august: 8,
+    september: 9,
+    october: 10,
+    november: 11,
+    december: 12,
+  };
+  const targetMonth = monthNames[month.toLowerCase()];
+  if (!targetMonth) return [];
+
+  const summaryMap = new Map<number, AttendanceSummary>();
+  const filtered = attendances.filter((att) => {
+    const [yearStr, monthStr] = att.date.split("-");
+    return Number(yearStr) === year && Number(monthStr) === targetMonth;
+  });
+
+  for (const att of filtered) {
+    const employee = employees.find((e) => e.id === att.employeeId);
+    if (!employee) continue;
+    const department = departments.find((d) => d.id === employee.departmentId)?.name || "Unknown";
+    const existing = summaryMap.get(att.employeeId);
+    if (!existing) {
+      summaryMap.set(att.employeeId, {
+        employeeId: employee.id,
+        employeeName: employee.name,
+        department,
+        totalPresent: 0,
+        totalLate: 0,
+        totalAbsent: 0,
+        totalLeave: 0,
+        totalDays: 0,
+      });
+    }
+    const record = summaryMap.get(att.employeeId);
+    if (!record) continue;
+    if (att.status === "present") record.totalPresent += 1;
+    if (att.status === "late") record.totalLate += 1;
+    if (att.status === "absent") record.totalAbsent += 1;
+    if (att.status === "leave") record.totalLeave += 1;
+    record.totalDays += 1;
+  }
+
+  return Array.from(summaryMap.values()).sort((a, b) => b.totalAbsent - a.totalAbsent || a.employeeName.localeCompare(b.employeeName));
 }
 
 function printMonthlyReport(summaries: AttendanceSummary[]): void {
-  console.log("📊 REKAP ABSENSI");
+  console.log("📊 REKAP ABSENSI — Bulan");
+  console.log("No  Nama                      Departemen      Hadir  Telat  Absen  Cuti   %");
+  summaries.forEach((summary, index) => {
+    const percentage = summary.totalDays === 0
+      ? "-"
+      : `${((summary.totalPresent + summary.totalLate) / summary.totalDays * 100).toFixed(1)}%`;
+    console.log(
+      `${String(index + 1).padEnd(3)} ${summary.employeeName.padEnd(25)} ${summary.department.padEnd(15)} ${String(summary.totalPresent).padStart(5)} ${String(summary.totalLate).padStart(6)} ${String(summary.totalAbsent).padStart(6)} ${String(summary.totalLeave).padStart(6)} ${String(percentage).padStart(6)}`
+    );
+  });
 }
 
 function getPendingLeaves(): Leave[] {
-  return [];
+  return leaves
+    .filter((leave) => leave.status === "pending")
+    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -126,13 +186,32 @@ if (isMain) test();
 // ═══════════════════════════════════════════════════════════
 
 // JAWABAN Q1:
-// [Tulis di sini]
+// Contoh SQL (Postgres/MySQL-like):
+// SELECT e.id AS employeeId, e.name AS employeeName, d.name AS department,
+//   SUM(CASE WHEN a.status='present' THEN 1 ELSE 0 END) AS totalPresent,
+//   SUM(CASE WHEN a.status='late' THEN 1 ELSE 0 END) AS totalLate,
+//   SUM(CASE WHEN a.status='absent' THEN 1 ELSE 0 END) AS totalAbsent,
+//   SUM(CASE WHEN a.status='leave' THEN 1 ELSE 0 END) AS totalLeave,
+//   COUNT(*) AS totalDays
+// FROM attendances a
+// JOIN employees e ON a.employeeId = e.id
+// JOIN departments d ON e.departmentId = d.id
+// WHERE MONTH(a.date)=1 AND YEAR(a.date)=2024
+// GROUP BY e.id, e.name, d.name
+// ORDER BY totalAbsent DESC;
 
 // JAWABAN Q2:
-// [Tulis di sini]
+// Biasanya cuti yang disetujui ('approved') tidak dihitung sebagai absen
+// karena karyawan sudah diberi izin. Untuk % kehadiran hitung
+// (present+late)/(total - approvedLeaves) × 100. Kebijakan tergantung HR.
 
 // JAWABAN Q3:
-// [Tulis di sini]
+// Karyawan with isActive:false sebaiknya tidak muncul di laporan default
+// (mengurangi noise). Namun kalau laporan historis diperlukan, sediakan
+// opsi "include inactive". Keputusan tergantung kebutuhan bisnis.
 
 // JAWABAN Q4:
-// [Tulis di sini]
+// Pisahkan proses penghitungan data dari rendering: buat fungsi yang
+// mengembalikan array objek (rows). Sediakan dua renderer: satu untuk
+// terminal (table) dan satu untuk CSV (join dengan koma + header).
+// Contoh: const rows = buildSummary(...); renderTable(rows); exportCSV(rows);

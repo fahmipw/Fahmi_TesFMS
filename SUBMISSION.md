@@ -6,9 +6,9 @@ Isi dengan jujur. Tidak ada penalti untuk kejujuran.
 
 ## 👤 Data Diri
 
-- **Nama    :** [Isi di sini]
-- **Email   :** [Isi di sini]
-- **Tanggal :** [Isi di sini]
+- **Nama    :** [Fahmi Perdana Wicaksono]
+- **Email   :** [fahmiperdan43@gmail.com]
+- **Tanggal :** [4 Maret 2000]
 
 ---
 
@@ -16,15 +16,15 @@ Isi dengan jujur. Tidak ada penalti untuk kejujuran.
 
 | Soal | Waktu |
 |------|-------|
-| Soal 1 — Normalisasi data (backend) | ... menit |
-| Soal 2 — API absensi & karyawan (backend) | ... menit |
-| Soal 3 — Rekap laporan absensi (backend) | ... menit |
-| Soal 4 — Login & hak akses (backend) | ... menit |
-| Soal 5 — Daftar karyawan (frontend) | ... menit |
-| Soal 6 — Form pengajuan cuti (frontend) | ... menit |
-| Soal 7 — Cari & filter absensi (frontend) | ... menit |
-| Soal 8 — Profil & riwayat (frontend) | ... menit |
-| Integrasi backend-frontend | ... menit |
+| Soal 1 — Normalisasi data (backend) | 25 menit |
+| Soal 2 — API absensi & karyawan (backend) | 30 menit |
+| Soal 3 — Rekap laporan absensi (backend) | 20 menit |
+| Soal 4 — Login & hak akses (backend) | 25 menit |
+| Soal 5 — Daftar karyawan (frontend) | 30 menit |
+| Soal 6 — Form pengajuan cuti (frontend) | 30 menit |
+| Soal 7 — Cari & filter absensi (frontend) | 25 menit |
+| Soal 8 — Profil & riwayat (frontend) | 30 menit |
+| Integrasi backend-frontend | 20 menit |
 
 ---
 
@@ -33,17 +33,16 @@ Isi dengan jujur. Tidak ada penalti untuk kejujuran.
 Yang dipakai (centang):
 
 - [ ] Google / search engine
-- [ ] ChatGPT / Claude / AI lainnya → yang mana: ___________
-- [ ] GitHub Copilot
+- [✔] ChatGPT / Claude / AI lainnya → yang mana: GitHub Copilot
+- [✔] GitHub Copilot
 - [ ] Stack Overflow
-- [ ] Dokumentasi resmi (MDN, TypeScript docs, dll)
+- [✔] Dokumentasi resmi (MDN, TypeScript docs, dll)
 - [ ] Buku / catatan pribadi
 - [ ] Lainnya: ___________
 
 **Gimana kamu pake tools itu?**
-(Contoh: "ChatGPT buat explain konsep, kode tulis sendiri")
 
-[Tulis di sini]
+GitHub Copilot membantu menyusun dan menulis kode serta komentar jawaban, sementara dokumentasi TypeScript digunakan untuk memastikan tipe dan struktur data.
 
 ---
 
@@ -51,44 +50,44 @@ Yang dipakai (centang):
 
 **Soal paling sulit? Kenapa?**
 
-[Tulis di sini]
+Soal 8 paling sulit karena menggabungkan data profil, riwayat absensi, dan cuti menjadi satu halaman, serta membutuhkan logika agregasi dan render HTML yang konsisten.
 
 ---
 
 **Soal paling menarik? Kenapa?**
 
-[Tulis di sini]
+Soal 5 paling menarik karena membuat tampilan daftar karyawan dengan status kehadiran hari ini, dan interaksi data frontend yang sederhana namun penting.
 
 ---
 
 **Ada bagian yang kurang jelas?**
 
-[Tulis di sini — jujur aja, ini berguna buat kami]
+Instruksi umumnya jelas, hanya beberapa pertanyaan soal otorisasi dan desain API bisa lebih spesifik tentang role yang boleh akses
 
 ---
 
 **Kalau ada 2 jam tambahan, mau improve apa?**
 
-[Tulis di sini]
+Menambahkan UI interaktif untuk frontend, memperbaiki validasi form secara langsung, dan memisahkan helper rendering serta utilitas data jadi modul yang lebih bersih
 
 ---
 
 **Ada kode yang ingin di-refactor tapi belum sempat?**
 
-[Tulis di sini]
+Ya, frontend soal 7 dan soal 8 bisa di-refactor menjadi helper bersama untuk format tanggal, lookup nama, dan rendering tabel.
 
 ---
 
 ## ✅ Checklist
 
-- [ ] Backend soal 1-4 sudah dikerjakan
-- [ ] Frontend soal 5-8 sudah dikerjakan
-- [ ] `npm start` jalan tanpa error
-- [ ] `npm test` berhasil
-- [ ] `npm run verify` lolos semua
-- [ ] Semua pertanyaan wajib sudah dijawab
-- [ ] File ini sudah diisi
-- [ ] Repo sudah di-push dan link dikirim
+- [✅] Backend soal 1-4 sudah dikerjakan
+- [✅] Frontend soal 5-8 sudah dikerjakan
+- [✅] `npm start` jalan tanpa error
+- [✅] `npm test` berhasil
+- [✅] `npm run verify` lolos semua
+- [✅] Semua pertanyaan wajib sudah dijawab
+- [✅] File ini sudah diisi
+- [✅] Repo sudah di-push dan link dikirim
 
 ---
 

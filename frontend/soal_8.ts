@@ -52,28 +52,86 @@ interface EmployeeWithDept extends Employee {
   departmentName: string;
 }
 
-function getEmployeeProfile(employeeId: number): EmployeeWithDept | null {
-  return null;
+export function getEmployeeProfile(employeeId: number): EmployeeWithDept | null {
+  const employee = employees.find((item) => item.id === employeeId);
+  if (!employee) return null;
+
+  const departmentName = departments.find((dept) => dept.id === employee.departmentId)?.name ?? "Unknown";
+  return { ...employee, departmentName };
 }
 
-function getEmployeeAttendance(employeeId: number): Attendance[] {
-  return [];
+export function getEmployeeAttendance(employeeId: number): Attendance[] {
+  return attendances
+    .filter((record) => record.employeeId === employeeId)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 5);
 }
 
-function getEmployeeLeaves(employeeId: number): Leave[] {
-  return [];
+export function getEmployeeLeaves(employeeId: number): Leave[] {
+  return leaves
+    .filter((item) => item.employeeId === employeeId)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
-function renderProfilePage(employeeId: number): string {
+export function renderProfilePage(employeeId: number): string {
+  const profile = getEmployeeProfile(employeeId);
+  if (!profile) {
+    return `<div>
+      <h2>Profil Karyawan</h2>
+      <p>Karyawan tidak ditemukan</p>
+    </div>`;
+  }
+
+  const linkedUser = users.find((user) => user.employeeId === employeeId);
+  const attendanceRecords = getEmployeeAttendance(employeeId);
+  const leaveRecords = getEmployeeLeaves(employeeId);
+  const stats = attendanceRecords.reduce(
+    (acc, item) => {
+      if (item.status === "present") acc.present += 1;
+      if (item.status === "late") acc.late += 1;
+      if (item.status === "absent") acc.absent += 1;
+      if (item.status === "leave") acc.leave += 1;
+      return acc;
+    },
+    { present: 0, late: 0, absent: 0, leave: 0 }
+  );
+
+  const attendanceRows = attendanceRecords
+    .map((record) => `<tr><td>${record.date}</td><td>${record.status}</td><td>${record.clockIn || "-"}</td><td>${record.clockOut || "-"}</td></tr>`)
+    .join("");
+
+  const leaveRows = leaveRecords
+    .map((item) => `<tr><td>${item.startDate} s/d ${item.endDate}</td><td>${item.type}</td><td>${item.status}</td><td>${item.reason}</td></tr>`)
+    .join("");
+
   return `<div>
     <h2>Profil Karyawan</h2>
-    <p>Employee ID: ${employeeId}</p>
-    <p>Belum diimplementasi</p>
+    <p><strong>Nama:</strong> ${profile.name}</p>
+    <p><strong>Email:</strong> ${linkedUser?.email ?? profile.email}</p>
+    <p><strong>Jabatan:</strong> ${profile.position}</p>
+    <p><strong>Departemen:</strong> ${profile.departmentName}</p>
+    <h3>Statistik Kehadiran</h3>
+    <ul>
+      <li>Hadir: ${stats.present}</li>
+      <li>Telat: ${stats.late}</li>
+      <li>Absen: ${stats.absent}</li>
+      <li>Cuti: ${stats.leave}</li>
+    </ul>
+    <h3>Riwayat Absensi</h3>
+    <table>
+      <thead><tr><th>Tanggal</th><th>Status</th><th>Jam Masuk</th><th>Jam Keluar</th></tr></thead>
+      <tbody>${attendanceRows}</tbody>
+    </table>
+    <h3>Daftar Cuti</h3>
+    <table>
+      <thead><tr><th>Periode</th><th>Tipe</th><th>Status</th><th>Alasan</th></tr></thead>
+      <tbody>${leaveRows}</tbody>
+    </table>
   </div>`;
 }
 
 export function getAuthHeaders(token: string): Record<string, string> {
-  return {};
+  return { Authorization: `Bearer ${token}`, "X-Auth-Token": token };
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -97,10 +155,19 @@ export function getAuthHeaders(token: string): Record<string, string> {
 // ═══════════════════════════════════════════════════════════
 
 // JAWABAN Q1:
-// [Tulis di sini]
+// JAWABAN Q1:
+// Pemborosan: tiap fungsi melintasi seluruh dataset (O(n)) untuk satu
+// employee. Desain ulang: sediakan index/map per employee (precompute)
+// atau sediakan endpoint backend yang mengembalikan semua data teragregasi
+// untuk satu employee (lebih efisien daripada loop full-scan di client).
 
 // JAWABAN Q2:
-// [Tulis di sini]
+// Alternatif: simpan statistik teragregasi (counter) di database atau
+// gunakan materialized view / cache yang di-refresh berkala. Untuk aplikasi
+// web, biasanya gunakan backend yang menyajikan precomputed summary.
 
 // JAWABAN Q3:
-// [Tulis di sini]
+// Contoh join efisien di TypeScript menggunakan Map untuk departments:
+// const deptMap = new Map(departments.map(d => [d.id, d.name]));
+// function getDeptName(id:number){ return deptMap.get(id) ?? 'Unknown'; }
+// Lalu lookup dengan O(1) per employee: const name = getDeptName(emp.departmentId);

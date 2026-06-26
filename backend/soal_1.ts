@@ -89,7 +89,98 @@ const RAW_DATA: FlatAttendanceRow[] = [
 // ═══════════════════════════════════════════════════════════
 
 function normalizeData(rows: FlatAttendanceRow[]): void {
-  console.log("Normalisasi data...");
+  const departments: { id: number; name: string; headId: number | null }[] = [];
+  const employees: { id: number; name: string; email: string; departmentId: number; position: string; joinDate: string; isActive: boolean }[] = [];
+  const attendances: { id: number; employeeId: number; date: string; clockIn: string; clockOut: string | null; status: string; note: string }[] = [];
+  const leaves: { id: number; employeeId: number; startDate: string; endDate: string; type: string; status: string; reason: string; approvedBy: number | null; createdAt: string }[] = [];
+
+  const departmentMap = new Map<string, number>();
+  const employeeMap = new Map<string, number>();
+  let departmentId = 1;
+  let employeeId = 101;
+  let attendanceId = 1;
+  let leaveId = 1;
+
+  for (const row of rows) {
+    if (!departmentMap.has(row.department)) {
+      departmentMap.set(row.department, departmentId);
+      departments.push({ id: departmentId, name: row.department, headId: null });
+      departmentId++;
+    }
+
+    if (!employeeMap.has(row.employeeName)) {
+      const deptId = departmentMap.get(row.department)!;
+      employeeMap.set(row.employeeName, employeeId);
+      employees.push({
+        id: employeeId,
+        name: row.employeeName,
+        email: row.email,
+        departmentId: deptId,
+        position: row.position,
+        joinDate: row.joinDate,
+        isActive: true,
+      });
+      employeeId++;
+    }
+
+    const empId = employeeMap.get(row.employeeName)!;
+    attendances.push({
+      id: attendanceId,
+      employeeId: empId,
+      date: row.date,
+      clockIn: row.clockIn,
+      clockOut: row.clockOut,
+      status: row.status,
+      note: row.leaveReason ?? "",
+    });
+    attendanceId++;
+
+    if (row.leaveType) {
+      leaves.push({
+        id: leaveId,
+        employeeId: empId,
+        startDate: row.date,
+        endDate: row.date,
+        type: row.leaveType,
+        status: row.leaveStatus ?? "pending",
+        reason: row.leaveReason ?? "",
+        approvedBy: null,
+        createdAt: `${row.date}T00:00:00Z`,
+      });
+      leaveId++;
+    }
+  }
+
+  console.log("📋 DEPARTEMEN:");
+  departments.forEach((dept) => {
+    console.log(`  ${dept.id}. ${dept.name}`);
+  });
+
+  console.log(`\n👥 KARYAWAN (${employees.length} orang):`);
+  employees.forEach((emp) => {
+    const deptName = departments.find((d) => d.id === emp.departmentId)?.name || "Unknown";
+    console.log(`  ${emp.id}. ${emp.name} — ${deptName} — ${emp.position}`);
+  });
+
+  console.log(`\n📅 ABSENSI (${attendances.length} record):`);
+  attendances.forEach((att) => {
+    const employeeName = employees.find((e) => e.id === att.employeeId)?.name || "Unknown";
+    const clockOutText = att.clockOut ?? "-";
+    console.log(`  ${att.id}. ${employeeName} — ${formatDate(att.date)} — ${att.clockIn || "-"} - ${clockOutText} — ${att.status}`);
+  });
+
+  if (leaves.length > 0) {
+    console.log(`\n🗓️ CUTI (${leaves.length} record):`);
+    leaves.forEach((leave) => {
+      const employeeName = employees.find((e) => e.id === leave.employeeId)?.name || "Unknown";
+      console.log(`  ${leave.id}. ${employeeName} — ${leave.startDate} — ${leave.type} — ${leave.status}`);
+    });
+  }
+}
+
+function formatDate(dateStr: string): string {
+  const [year, month, day] = dateStr.split("-");
+  return `${day}/${month}/${year}`;
 }
 
 // ⬇️ JALANKAN FUNGSINYA:
@@ -115,13 +206,30 @@ normalizeData(RAW_DATA);
 // ═══════════════════════════════════════════════════════════
 
 // JAWABAN Q1:
-// [Tulis di sini]
+// Paling kritis yaitu kehilangan atau salah identitas (duplikasi/mismatch)
+// — mis. satu orang tercatat 2x dengan email/format nama berbeda.
+// Kenapa? menyebabkan perhitungan gaji, cuti, dan rekap menjadi salah
+// (double-counting atau hilang), dan sulit dilacak karena data
+// ambiguous. Identitas unik (email/ID) harus dipastikan saat import
 
 // JAWABAN Q2:
-// [Tulis di sini]
+// Hasil normalisasi sudah mendekati 3NF: departemen, karyawan,
+// absensi, dan cuti dipisah sehingga atribut non-key tergantung pada
+// primary key masing-masing tabel. Pastikan tidak ada atribut yang
+// transitif (mis. menyimpan nama departemen di table employee setelah
+// ada departmentId). Dengan struktur saat ini, umumnya memenuhi 3NF
 
 // JAWABAN Q3:
-// [Tulis di sini]
+// Untuk fitur "Lembur": dua pendekatan
+// - Simpel: tambahkan `overtimeHours` dan `overtimeRate` ke tabel
+//   `Attendance` (jika satu record per hari cukupan).
+// - Lebih fleksibel: buat tabel `Overtimes` terpisah (id, attendanceId,
+//   hours, rate) jika bisa ada banyak entry atau aturan berbeda.
+// Pilih terpisah bila bisnis kompleks
 
 // JAWABAN Q4:
-// [Tulis di sini]
+// Untuk 500+ karyawan dan 2 tahun data, solusi yang cocok: pre-aggregate
+// / materialized view per bulan (atau summary table yang di-refresh
+// nightly). Kelebihan: query rekap jadi cepat. Kekurangan: perlu proses
+// refresh (konsistensi eventual) dan storage tambahan; implementasi
+// butuh job batch atau trigger pada insert/update
